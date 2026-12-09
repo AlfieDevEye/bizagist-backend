@@ -1,6 +1,6 @@
 const express = require('express');
 ﻿const mongoose = require('mongoose');
-const { createApp } = require('./app');
+const { createApp } = require('./application');
 const { connectDatabase } = require('./config/database');
 const { loadEnvironment } = require('./config/env');
 const { configureCloudinary } = require('./config/cloudinary');

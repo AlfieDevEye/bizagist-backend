@@ -4,7 +4,7 @@ const User = require('../models/user.model');
 const Category = require('../models/category.model');
 const Post = require('../models/post.model');
 const Like = require('../models/like.model');
-const { createApp } = require('../app');
+const { createApp } = require('../application');
 const { COOKIE_NAME } = require('../services/session.service');
 const { inspectCounters } = require('../scripts/reconcileLikes');
 require('./mongo.setup');

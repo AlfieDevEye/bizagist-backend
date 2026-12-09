@@ -1,7 +1,7 @@
 const jwt = require('jsonwebtoken');
 const request = require('supertest');
 const User = require('../models/user.model');
-const { createApp } = require('../app');
+const { createApp } = require('../application');
 const { createRoleTestRouter } = require('./role-test.routes');
 const { seedAdmin } = require('../scripts/seedAdmin');
 const { hashPassword } = require('../services/password.service');

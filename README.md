@@ -2,7 +2,7 @@
 
 ## Vercel
 
-Set Vercel's project root to this `Backend` directory. The root `index.js` exports the Express application as a Vercel Function and preserves `npm.cmd start` for a conventional Node server. The API root returns a JSON service response, `/favicon.ico` returns 204, and `/api/v1/health` reports database readiness.
+The Git repository root is this `Backend` directory; use that as Vercel's project root. Vercel selects `index.js` as the Express Function entry point. The Express factory lives in `application.js` so Vercel does not mistake it for a second entry point. The API root returns a JSON service response, `/favicon.ico` returns 204, and `/api/v1/health` reports database readiness.
 
 Configure these runtime variables in Vercel project settings:
 

@@ -1,5 +1,5 @@
 ﻿const request = require('supertest');
-const { createApp } = require('../app');
+const { createApp } = require('../application');
 
 const app = createApp({ clientOrigin: 'http://localhost:5173' });
 
