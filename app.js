@@ -15,7 +15,7 @@ const { requireCsrf } = require('./middleware/csrf.middleware');
 
 morgan.token('safe-path', (req) => req.path || '/');
 
-function createApp({ clientOrigin, jwtSecret, isProduction = process.env.NODE_ENV === 'production', testRouter = null, rateLimitOptions, likeRateLimitOptions, commentRateLimitOptions, cloudinaryClient = null, cloudName = process.env.CLOUDINARY_CLOUD_NAME }) {
+function createApp({ clientOrigin, jwtSecret, isProduction = process.env.NODE_ENV === 'production', testRouter = null, rateLimitOptions, likeRateLimitOptions, commentRateLimitOptions, cloudinaryClient = null, cloudName = process.env.CLOUDINARY_CLOUD_NAME, databaseMiddleware = null }) {
   const app = express();
 
   app.disable('x-powered-by');
@@ -35,6 +35,11 @@ function createApp({ clientOrigin, jwtSecret, isProduction = process.env.NODE_EN
   app.use(cookieParser());
   app.use(compression());
   app.use(morgan(':method :safe-path :status :response-time ms'));
+
+  app.get('/', (req, res) => res.json({ service: 'Bizagist API', health: '/api/v1/health' }));
+  app.get('/favicon.ico', (req, res) => res.status(204).end());
+
+  if (databaseMiddleware) app.use(databaseMiddleware);
 
   app.get('/api/v1/health', (req, res) => {
     const connected = mongoose.connection.readyState === 1;
