@@ -2,7 +2,7 @@ const { sendError } = require('../utils/http-response');
 
 const MUTATION_METHODS = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
 
-function requireCsrf({ clientOrigin }) {
+function requireCsrf({ allowedOrigins }) {
   return (req, res, next) => {
     if (!MUTATION_METHODS.has(req.method)) return next();
 
@@ -11,7 +11,7 @@ function requireCsrf({ clientOrigin }) {
     }
 
     const origin = req.get('Origin');
-    if (origin !== undefined && origin !== clientOrigin) {
+    if (origin !== undefined && !allowedOrigins.has(origin)) {
       return sendError(res, 403, 'CSRF_REJECTED', 'Request could not be verified.');
     }
 

@@ -12,17 +12,19 @@ const { createPostCommentRouter, createCommentRouter } = require('./routes/comme
 const { createAuthMiddleware, requireRole } = require('./middleware/auth.middleware');
 const { createUploadRouter } = require('./routes/upload.routes');
 const { requireCsrf } = require('./middleware/csrf.middleware');
+const { getAllowedClientOrigins } = require('./utils/client-origins');
 
 morgan.token('safe-path', (req) => req.path || '/');
 
 function createApp({ clientOrigin, jwtSecret, isProduction = process.env.NODE_ENV === 'production', testRouter = null, rateLimitOptions, likeRateLimitOptions, commentRateLimitOptions, cloudinaryClient = null, cloudName = process.env.CLOUDINARY_CLOUD_NAME, databaseMiddleware = null }) {
   const app = express();
+  const allowedClientOrigins = getAllowedClientOrigins(clientOrigin);
 
   app.disable('x-powered-by');
   app.use(helmet());
   app.use(cors({
     origin(origin, callback) {
-      if (!origin || origin === clientOrigin) {
+      if (!origin || allowedClientOrigins.has(origin)) {
         return callback(null, true);
       }
 
@@ -30,7 +32,7 @@ function createApp({ clientOrigin, jwtSecret, isProduction = process.env.NODE_EN
     },
     credentials: true,
   }));
-  app.use(requireCsrf({ clientOrigin }));
+  app.use(requireCsrf({ allowedOrigins: allowedClientOrigins }));
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
   app.use(compression());

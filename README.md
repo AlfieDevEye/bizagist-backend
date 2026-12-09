@@ -4,6 +4,8 @@
 
 The Git repository root is this `Backend` directory; use that as Vercel's project root. Vercel selects `index.js` as the Express Function entry point. The Express factory lives in `application.js` so Vercel does not mistake it for a second entry point. The API root returns a JSON service response, `/favicon.ico` returns 204, and `/api/v1/health` reports database readiness.
 
+CORS and CSRF allow the configured `CLIENT_ORIGIN` value(s), plus the production Frontend origin `https://bizagist-frontend.vercel.app`. Separate multiple configured origins with commas. Other browser origins remain blocked.
+
 Configure these runtime variables in Vercel project settings:
 
 - `MONGODB_URI`
