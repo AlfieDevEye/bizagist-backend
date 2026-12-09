@@ -8,7 +8,7 @@ const ADMIN_MAX_SECONDS = 12 * 60 * 60;
 function cookieOptions(maxAgeSeconds, isProduction = process.env.NODE_ENV === 'production') {
   return {
     httpOnly: true,
-    sameSite: 'lax',
+    sameSite: isProduction ? 'none' : 'lax',
     secure: isProduction,
     path: '/',
     maxAge: maxAgeSeconds * 1000,
@@ -53,7 +53,7 @@ function refreshAdminSession(payload, user, secret, now = Math.floor(Date.now() 
 function clearSessionCookie(res, isProduction = process.env.NODE_ENV === 'production') {
   res.clearCookie(COOKIE_NAME, {
     httpOnly: true,
-    sameSite: 'lax',
+    sameSite: isProduction ? 'none' : 'lax',
     secure: isProduction,
     path: '/',
   });

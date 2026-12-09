@@ -14,11 +14,11 @@ const CSRF_HEADER = 'X-Bizagist-Request';
 
 let app;
 
-function createTestApp(rateLimitOptions) {
+function createTestApp(rateLimitOptions, isProduction = false) {
   return createApp({
     clientOrigin: CLIENT_ORIGIN,
     jwtSecret: JWT_SECRET,
-    isProduction: false,
+    isProduction,
     testRouter: createRoleTestRouter({ jwtSecret: JWT_SECRET }),
     rateLimitOptions,
   });
@@ -82,6 +82,26 @@ test('login success sets a seven-day HttpOnly reader cookie', async () => {
   const claims = jwt.verify(token, JWT_SECRET);
   expect(Object.keys(claims).sort()).toEqual(['exp', 'iat', 'sub']);
   expect(claims.exp - claims.iat).toBe(7 * 24 * 60 * 60);
+});
+
+test('production session cookies support cross-site authentication and clear with matching attributes', async () => {
+  app = createTestApp(undefined, true);
+  const login = await postJson('register', {
+    name: 'Production Reader', email: 'production-cookie@example.com', password: 'password-one',
+  }).expect(201);
+  const sessionCookie = cookieFrom(login);
+  expect(login.headers['set-cookie'][0]).toMatch(/SameSite=None/i);
+  expect(login.headers['set-cookie'][0]).toMatch(/Secure/i);
+
+  await request(app).get('/api/v1/auth/me').set('Cookie', sessionCookie).expect(200);
+
+  const logout = await request(app).post('/api/v1/auth/logout')
+    .set(CSRF_HEADER, '1')
+    .set('Origin', CLIENT_ORIGIN)
+    .set('Cookie', sessionCookie)
+    .expect(200);
+  expect(logout.headers['set-cookie'][0]).toMatch(/SameSite=None/i);
+  expect(logout.headers['set-cookie'][0]).toMatch(/Secure/i);
 });
 
 test('/auth/me authenticates with a cookie and omits password', async () => {
