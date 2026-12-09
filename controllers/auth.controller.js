@@ -10,15 +10,15 @@ function publicUser(user) {
   return { id: user._id.toString(), name: user.name, email: user.email, role: user.role };
 }
 
-async function validateBody(schema, body) {
-  return schema.validate(body, { abortEarly: false, strict: true });
+async function validateBody(schema, body, { strict = true } = {}) {
+  return schema.validate(body, { abortEarly: false, strict });
 }
 
 function createAuthController({ jwtSecret, isProduction = process.env.NODE_ENV === 'production' }) {
   async function register(req, res) {
     let values;
     try {
-      values = await validateBody(registerSchema, req.body);
+      values = await validateBody(registerSchema, req.body, { strict: false });
     } catch (error) {
       return sendError(res, 400, 'VALIDATION_ERROR', 'Please check the submitted fields.', validationFields(error));
     }

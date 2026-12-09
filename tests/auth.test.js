@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const bcrypt = require('bcryptjs');
 const request = require('supertest');
 const User = require('../models/user.model');
 const { createApp } = require('../application');
@@ -41,12 +42,12 @@ beforeEach(() => {
 
 test('register creates a reader, sets an HttpOnly cookie, and rejects role input', async () => {
   const roleAttempt = await postJson('register', {
-    name: 'Reader One', email: 'reader@example.com', password: 'password-one', role: 'admin',
+    name: 'Reader One', email: 'reader@example.com', password: 'Sun#rise42', role: 'admin',
   });
   expect(roleAttempt.status).toBe(400);
 
   const response = await postJson('register', {
-    name: 'Reader One', email: 'reader@example.com', password: 'password-one',
+    name: 'Reader One', email: 'reader@example.com', password: 'Sun#rise42',
   });
   expect(response.status).toBe(201);
   expect(response.body.user).toMatchObject({ name: 'Reader One', email: 'reader@example.com', role: 'reader' });
@@ -58,8 +59,8 @@ test('register creates a reader, sets an HttpOnly cookie, and rejects role input
 });
 
 test('duplicate registration has a clean conflict response', async () => {
-  await postJson('register', { name: 'Reader', email: 'dupe@example.com', password: 'password-one' }).expect(201);
-  const response = await postJson('register', { name: 'Reader Two', email: 'DUPE@example.com', password: 'password-two' });
+  await postJson('register', { name: 'Reader', email: 'dupe@example.com', password: 'Sun#rise42' }).expect(201);
+  const response = await postJson('register', { name: 'Reader Two', email: 'DUPE@example.com', password: 'Sun#rise43' });
   expect(response.status).toBe(409);
   expect(response.body).toEqual({ error: { code: 'EMAIL_IN_USE', message: 'An account with this email already exists.', fields: null } });
 });
@@ -73,9 +74,9 @@ test('wrong password and unknown email return identical generic errors', async (
   expect(wrongPassword.body).toEqual(unknownEmail.body);
 });
 
-test('login success sets a seven-day HttpOnly reader cookie', async () => {
-  await User.create({ name: 'Reader', email: 'login@example.com', password: await hashPassword('password-one') });
-  const response = await postJson('login', { email: 'LOGIN@example.com', password: 'password-one' }).expect(200);
+test('login still accepts an existing simple password and sets a seven-day HttpOnly reader cookie', async () => {
+  await User.create({ name: 'Reader', email: 'login@example.com', password: await bcrypt.hash('old', 12) });
+  const response = await postJson('login', { email: 'LOGIN@example.com', password: 'old' }).expect(200);
   const cookie = cookieFrom(response);
   expect(response.headers['set-cookie'][0]).toMatch(/HttpOnly/i);
   const token = cookie.slice(`${COOKIE_NAME}=`.length);
@@ -87,7 +88,7 @@ test('login success sets a seven-day HttpOnly reader cookie', async () => {
 test('production session cookies support cross-site authentication and clear with matching attributes', async () => {
   app = createTestApp(undefined, true);
   const login = await postJson('register', {
-    name: 'Production Reader', email: 'production-cookie@example.com', password: 'password-one',
+    name: 'Production Reader', email: 'production-cookie@example.com', password: 'Sun#rise42',
   }).expect(201);
   const sessionCookie = cookieFrom(login);
   expect(login.headers['set-cookie'][0]).toMatch(/SameSite=None/i);
@@ -105,7 +106,7 @@ test('production session cookies support cross-site authentication and clear wit
 });
 
 test('/auth/me authenticates with a cookie and omits password', async () => {
-  const login = await postJson('register', { name: 'Reader', email: 'me@example.com', password: 'password-one' });
+  const login = await postJson('register', { name: 'Reader', email: 'me@example.com', password: 'Sun#rise42' });
   const response = await request(app).get('/api/v1/auth/me').set('Cookie', cookieFrom(login)).expect(200);
   expect(response.body.user).toMatchObject({ email: 'me@example.com', role: 'reader' });
   expect(response.body.user).not.toHaveProperty('password');
@@ -142,7 +143,7 @@ test('deactivated users are rejected', async () => {
 });
 
 test('test-only role route denies readers and allows admins', async () => {
-  const reader = await postJson('register', { name: 'Reader', email: 'role-reader@example.com', password: 'password-one' });
+  const reader = await postJson('register', { name: 'Reader', email: 'role-reader@example.com', password: 'Sun#rise42' });
   await request(app).get('/api/v1/test/admin-check').set('Cookie', cookieFrom(reader)).expect(403);
 
   const admin = await User.create({ name: 'Admin', email: 'role-admin@example.com', password: await hashPassword('password-one'), role: 'admin' });
@@ -171,7 +172,7 @@ test.each(['POST', 'PATCH', 'PUT', 'DELETE'])('%s requests require the CSRF head
 });
 
 test('logout clears the cookie', async () => {
-  const login = await postJson('register', { name: 'Reader', email: 'logout@example.com', password: 'password-one' });
+  const login = await postJson('register', { name: 'Reader', email: 'logout@example.com', password: 'Sun#rise42' });
   const response = await request(app).post('/api/v1/auth/logout')
     .set(CSRF_HEADER, '1')
     .set('Origin', CLIENT_ORIGIN)
@@ -199,11 +200,13 @@ test('IP login limit applies across different accounts', async () => {
   expect(response.body.error.code).toBe('RATE_LIMITED');
 });
 
-test('passwords over bcrypt byte limit are rejected without truncation', async () => {
-  const response = await postJson('register', { name: 'Long Password', email: 'long@example.com', password: 'a'.repeat(73) });
+test('registration rejects a 16-character password', async () => {
+  const response = await postJson('register', {
+    name: 'Long Password', email: 'long@example.com', password: 'Abcdefghijk1234!',
+  });
   expect(response.status).toBe(400);
   expect(response.body.error.fields).toEqual(expect.arrayContaining([
-    expect.objectContaining({ field: 'password', message: expect.stringContaining('72 UTF-8 bytes') }),
+    expect.objectContaining({ field: 'password', message: expect.stringContaining('8 to 15 characters') }),
   ]));
 });
 
@@ -250,9 +253,15 @@ test('admin seed enforces its 12-character minimum and bcrypt byte maximum', asy
   await expect(seedAdmin({ env: { ...baseEnv, ADMIN_PASSWORD: 'a'.repeat(73) } })).rejects.toMatchObject({ code: 'INVALID_ADMIN_PASSWORD' });
 });
 
-test('Yup validators reject a 73-byte password and accept the documented character minimum', async () => {
-  const shortInCharacters = await postJson('register', { name: 'Short', email: 'short@example.com', password: '1234567' });
-  expect(shortInCharacters.status).toBe(400);
-  const eightUnicodeCharacters = await postJson('register', { name: 'Unicode', email: 'unicode@example.com', password: 'é'.repeat(8) });
-  expect(eightUnicodeCharacters.status).toBe(201);
+test('registration normalizes valid profile fields and reports multiple invalid fields together', async () => {
+  const accepted = await postJson('register', {
+    name: '  Ada   Okafor ', email: ' ADA@EXAMPLE.COM ', password: 'Sun#rise42',
+  }).expect(201);
+  expect(accepted.body.user).toMatchObject({ name: 'Ada Okafor', email: 'ada@example.com' });
+
+  const rejected = await postJson('register', { name: '1212', email: '1212@gmail', password: 'abcdefgh' });
+  expect(rejected.status).toBe(400);
+  const fields = rejected.body.error.fields;
+  expect(new Set(fields.map(({ field }) => field))).toEqual(new Set(['name', 'email', 'password']));
+  expect(fields.filter(({ field }) => field === 'password')).toHaveLength(1);
 });

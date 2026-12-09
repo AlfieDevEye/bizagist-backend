@@ -2,19 +2,64 @@ const yup = require('yup');
 const { isBizagistCloudinaryUrl } = require('../utils/cloudinary-url');
 
 const email = yup.string().trim().email().max(254).required();
-const password = yup.string()
-  .test('password-min-characters', 'Password must be at least 8 characters.', (value) => !value || [...value].length >= 8)
-  .test('password-max-bytes', 'Password must be no more than 72 UTF-8 bytes.', (value) => !value || Buffer.byteLength(value, 'utf8') <= 72)
-  .required();
+const loginPassword = yup.string().required();
 const strictObject = (shape) => yup.object().shape(shape).noUnknown(true).strict();
 
-const registerSchema = strictObject({
-  name: yup.string().trim().min(1).max(100).required(),
-  email,
-  password,
-});
+const commonPasswords = new Set([
+  'password', 'password1', 'password123', 'password1234', 'password1!',
+  '12345678', '123456789', 'qwerty', 'qwerty123', 'abc12345',
+  'iloveyou', 'iloveyou1', 'admin', 'admin123', 'letmein', 'letmein1',
+  'welcome1', 'welcome123', 'monkey123', 'dragon123', 'football1',
+]);
+const registerSchema = yup.object().shape({
+  name: yup.string()
+    .transform((value) => typeof value === 'string' ? value.trim().replace(/\s+/gu, ' ') : value)
+    .test('name-length', 'Name must be 2 to 50 characters.', (value) => !value || ([...value].length >= 2 && [...value].length <= 50))
+    .matches(/^[\p{L}][\p{L}\s'.-]*$/u, 'Use letters, spaces, hyphens, apostrophes, or full stops only; digits and markup are not allowed in a name.')
+    .test('name-letter-count', 'Name must contain at least 2 letters.', (value) => !value || (value.match(/\p{L}/gu) || []).length >= 2)
+    .required('Name is required.'),
+  email: yup.string()
+    .transform((value) => typeof value === 'string' ? value.trim().toLowerCase() : value)
+    .max(254, 'Email must be no more than 254 characters.')
+    .matches(/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/, 'Enter a full email such as name@example.com.')
+    .required('Email is required.'),
+  password: yup.string()
+    .test('registration-password', function validateRegistrationPassword(value) {
+      if (!value) return true;
 
-const loginSchema = strictObject({ email, password });
+      const failures = [];
+      const characters = [...value];
+      if (characters.length < 8 || characters.length > 15) failures.push('Password must be 8 to 15 characters.');
+      if (!/\p{Lu}/u.test(value)) failures.push('Add an uppercase letter.');
+      if (!/\p{Ll}/u.test(value)) failures.push('Add a lowercase letter.');
+      if (!/\p{N}/u.test(value)) failures.push('Add a number.');
+      if (!/[^\p{L}\p{N}\s]/u.test(value)) failures.push('Add a special character such as ! @ # $.');
+      if (/\s/u.test(value)) failures.push('Password must not contain whitespace.');
+      if (commonPasswords.has(value.toLowerCase())) failures.push('That password is too common.');
+
+      const normalizedPassword = value.toLowerCase();
+      const personalParts = [];
+      const emailLocalPart = this.parent.email?.split('@')[0];
+      if (emailLocalPart && [...emailLocalPart].length >= 4) personalParts.push(emailLocalPart);
+
+      const name = this.parent.name || '';
+      const nameParts = name.split(/[\s'.-]+/u).filter((part) => [...part].length >= 4);
+      const compactName = name.replace(/\s+/gu, '');
+      if ([...compactName].length >= 4) nameParts.push(compactName);
+      personalParts.push(...nameParts);
+      if (personalParts.some((part) => normalizedPassword.includes(part.toLowerCase()))) {
+        failures.push('Password must not contain your email username or name.');
+      }
+      if (Buffer.byteLength(value, 'utf8') > 72) failures.push('Password must be no more than 72 UTF-8 bytes.');
+
+      return failures.length ? this.createError({ message: failures.join(' ') }) : true;
+    })
+    .required('Password is required.'),
+}).test('unknown-fields', 'Unknown field provided.', (value) => (
+  Object.keys(value || {}).every((key) => ['name', 'email', 'password'].includes(key))
+));
+
+const loginSchema = strictObject({ email, password: loginPassword });
 
 const categoryFields = {
   name: yup.string().trim().min(1).max(80),
